@@ -1,0 +1,17 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+*.json
+*.json.bak
+essentia_embeddings
+audio
+similar_indices/
+*.pb
+.DS_Store
+
+# Virtual environments
+.venv

@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Explorer - Embedding Visualization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #0a0a0a;
+            color: #ffffff;
+            overflow: hidden;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        canvas {
+            display: block;
+            cursor: crosshair;
+        }
+
+        #tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 1000;
+            max-width: 300px;
+            word-wrap: break-word;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        #tooltip.visible {
+            opacity: 1;
+        }
+
+        #info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #search-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            min-width: 300px;
+        }
+
+        #search-input {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            padding: 8px 12px;
+            color: white;
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        #search-input:focus {
+            border-color: rgba(255, 255, 255, 0.4);
+        }
+
+        #search-input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        #search-label {
+            font-size: 12px;
+            color: #aaa;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        #audio-player {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 16px 24px;
+            border-radius: 8px;
+            display: none;
+            align-items: center;
+            gap: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            min-width: 400px;
+        }
+
+        #audio-player.visible {
+            display: flex;
+        }
+
+        #audio-player audio {
+            flex: 1;
+        }
+
+        #now-playing {
+            font-size: 12px;
+            color: #aaa;
+            margin-bottom: 4px;
+        }
+
+        #track-name {
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+
+        .player-info {
+            flex: 1;
+        }
+
+        #settings-button {
+            position: absolute;
+            top: 20px;
+            right: 340px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            transition: background 0.2s, border-color 0.2s;
+        }
+
+        #settings-button:hover {
+            background: rgba(0, 0, 0, 0.9);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        #settings-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+
+        #settings-modal.visible {
+            display: flex;
+        }
+
+        #settings-content {
+            background: #1a1a1a;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            padding: 24px;
+            min-width: 400px;
+            max-width: 500px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        #settings-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        #settings-title {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        #settings-close {
+            background: none;
+            border: none;
+            color: #aaa;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        #settings-close:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .setting-item:last-child {
+            border-bottom: none;
+        }
+
+        .setting-label {
+            flex: 1;
+        }
+
+        .setting-name {
+            font-size: 16px;
+            margin-bottom: 4px;
+        }
+
+        .setting-description {
+            font-size: 12px;
+            color: #aaa;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 48px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .toggle-switch.active {
+            background: #4ecdc4;
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: white;
+            top: 3px;
+            left: 3px;
+            transition: transform 0.2s;
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(24px);
+        }
+
+        .setting-select {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            padding: 6px 12px;
+            color: white;
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.2s;
+            min-width: 200px;
+        }
+
+        .setting-select:focus {
+            border-color: rgba(255, 255, 255, 0.4);
+        }
+
+        .setting-select option {
+            background: #1a1a1a;
+            color: white;
+        }
+
+        #blacklist-panel {
+            position: absolute;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 16px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            min-width: 400px;
+            overflow-y: auto;
+            z-index: 100;
+        }
+
+        #blacklist-panel.hidden {
+            display: none;
+        }
+
+        #blacklist-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #aaa;
+        }
+
+        #blacklist-list {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .blacklist-tag {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-start;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 6px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .blacklist-tag-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .blacklist-tag-remove {
+            background: none;
+            border: none;
+            color: #ff6b6b;
+            cursor: pointer;
+            font-size: 16px;
+            padding: 0;
+            margin-right: 8px;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 2px;
+            transition: background 0.2s;
+        }
+
+        .blacklist-tag-remove:hover {
+            background: rgba(255, 107, 107, 0.2);
+        }
+
+        #hide-button {
+            background: rgba(255, 107, 107, 0.2);
+            border: 1px solid rgba(255, 107, 107, 0.4);
+            color: #ff6b6b;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            margin-right: 8px;
+            transition: background 0.2s, border-color 0.2s;
+        }
+
+        #hide-button:hover {
+            background: rgba(255, 107, 107, 0.3);
+            border-color: rgba(255, 107, 107, 0.6);
+        }
+
+        .track-name-container {
+            display: flex;
+            align-items: center;
+        }
+
+        #bpm-panel {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 16px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            min-width: 300px;
+            max-width: 400px;
+            z-index: 100;
+        }
+
+        #bpm-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #aaa;
+        }
+
+        #bpm-histogram {
+            width: 100%;
+            height: 120px;
+            margin-bottom: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+
+        #bpm-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .bpm-slider-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .bpm-slider-label {
+            font-size: 12px;
+            color: #aaa;
+            min-width: 50px;
+        }
+
+        .bpm-slider {
+            flex: 1;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .bpm-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #4ecdc4;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .bpm-slider::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            background: #4ecdc4;
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+        }
+
+        .bpm-value {
+            font-size: 12px;
+            color: white;
+            min-width: 40px;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container">
+        <canvas id="canvas"></canvas>
+        <div id="tooltip"></div>
+        <div id="info">
+            <div>Music Explorer</div>
+            <div style="font-size: 11px; color: #aaa; margin-top: 4px;">
+                Hover to see track name • Click to play
+            </div>
+        </div>
+        <button id="settings-button" title="Settings">⚙️</button>
+        <div id="search-container">
+            <label id="search-label" for="search-input">Search tracks:</label>
+            <input type="text" id="search-input" placeholder="Type to filter...">
+        </div>
+        <div id="settings-modal">
+            <div id="settings-content">
+                <div id="settings-header">
+                    <div id="settings-title">Settings</div>
+                    <button id="settings-close">×</button>
+                </div>
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <div class="setting-name">Start from Middle</div>
+                        <div class="setting-description">Begin playback from the middle of tracks</div>
+                    </div>
+                    <div class="toggle-switch active" id="start-from-middle-toggle"></div>
+                </div>
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <div class="setting-name">Embeddings File</div>
+                        <div class="setting-description">Select the embeddings visualization file</div>
+                    </div>
+                    <select id="embeddings-file-select" class="setting-select"></select>
+                </div>
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <div class="setting-name">Similar Indices File</div>
+                        <div class="setting-description">Select the similar indices file</div>
+                    </div>
+                    <select id="similar-indices-file-select" class="setting-select"></select>
+                </div>
+            </div>
+        </div>
+        <div id="audio-player">
+            <div class="player-info">
+                <div id="now-playing">Now Playing:</div>
+                <div class="track-name-container">
+                    <button id="hide-button" title="Hide artist (or press -)">Hide</button>
+                    <div id="track-name"></div>
+                </div>
+                <audio id="audio" controls autoplay></audio>
+            </div>
+        </div>
+        <div id="blacklist-panel" class="hidden">
+            <div id="blacklist-title">Hidden Artists</div>
+            <div id="blacklist-list"></div>
+        </div>
+        <div id="bpm-panel">
+            <div id="bpm-title">BPM Filter</div>
+            <canvas id="bpm-histogram"></canvas>
+            <div id="bpm-controls">
+                <div class="bpm-slider-container">
+                    <span class="bpm-slider-label">Min:</span>
+                    <input type="range" id="bpm-min-slider" class="bpm-slider" min="0" max="200" value="0">
+                    <span class="bpm-value" id="bpm-min-value">0</span>
+                </div>
+                <div class="bpm-slider-container">
+                    <span class="bpm-slider-label">Max:</span>
+                    <input type="range" id="bpm-max-slider" class="bpm-slider" min="0" max="200" value="200">
+                    <span class="bpm-value" id="bpm-max-value">200</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const tooltip = document.getElementById('tooltip');
+        const audioPlayer = document.getElementById('audio-player');
+        const audio = document.getElementById('audio');
+        const trackName = document.getElementById('track-name');
+        const hideButton = document.getElementById('hide-button');
+        const blacklistPanel = document.getElementById('blacklist-panel');
+        const blacklistList = document.getElementById('blacklist-list');
+        const bpmHistogramCanvas = document.getElementById('bpm-histogram');
+        const bpmHistogramCtx = bpmHistogramCanvas.getContext('2d');
+        const bpmMinSlider = document.getElementById('bpm-min-slider');
+        const bpmMaxSlider = document.getElementById('bpm-max-slider');
+        const bpmMinValue = document.getElementById('bpm-min-value');
+        const bpmMaxValue = document.getElementById('bpm-max-value');
+
+        let data = [];
+        let filteredData = [];
+        let similarIndices = [];
+        let bpmKeyData = {}; // Map filename -> {bpm, key, scale, etc}
+        let hoveredIndex = -1;
+        let currentPlayingIndex = -1;
+        let selectedIndex = -1;
+        let similarSongIndices = [];
+        let sameArtistIndices = []; // Indices of songs from the same artist
+        let searchQuery = '';
+        let history = []; // Track clicked songs
+        let historyIndex = -1; // Current position in history
+        let blacklistedArtists = new Set(); // Set of blacklisted artist names
+        let minBPM = 0;
+        let maxBPM = 200;
+        let bpmRange = { min: 0, max: 200 }; // Actual BPM range in data
+        
+        // Settings - load from localStorage or use defaults
+        let settings = {
+            startFromMiddle: localStorage.getItem('startFromMiddle') !== 'false', // default to true
+            embeddingsFile: localStorage.getItem('embeddingsFile') || 'mert.json',
+            similarIndicesFile: localStorage.getItem('similarIndicesFile') || 'mert.json'
+        };
+        
+        // Initialize settings UI
+        const settingsModal = document.getElementById('settings-modal');
+        const settingsButton = document.getElementById('settings-button');
+        const settingsClose = document.getElementById('settings-close');
+        const startFromMiddleToggle = document.getElementById('start-from-middle-toggle');
+        const embeddingsFileSelect = document.getElementById('embeddings-file-select');
+        const similarIndicesFileSelect = document.getElementById('similar-indices-file-select');
+        
+        // Update toggle UI
+        function updateToggleUI() {
+            if (settings.startFromMiddle) {
+                startFromMiddleToggle.classList.add('active');
+            } else {
+                startFromMiddleToggle.classList.remove('active');
+            }
+        }
+        
+        // Initialize toggle state
+        updateToggleUI();
+        
+        // Load available files and populate dropdowns
+        async function loadAvailableFiles() {
+            try {
+                // Load embeddings files
+                const embeddingsResponse = await fetch('/api/embeddings/list');
+                const embeddingsData = await embeddingsResponse.json();
+                embeddingsFileSelect.innerHTML = '';
+                embeddingsData.files.forEach(filename => {
+                    const option = document.createElement('option');
+                    option.value = filename;
+                    option.textContent = filename;
+                    if (filename === settings.embeddingsFile) {
+                        option.selected = true;
+                    }
+                    embeddingsFileSelect.appendChild(option);
+                });
+                
+                // Load similar indices files
+                const similarIndicesResponse = await fetch('/api/similar-indices/list');
+                const similarIndicesData = await similarIndicesResponse.json();
+                similarIndicesFileSelect.innerHTML = '';
+                similarIndicesData.files.forEach(filename => {
+                    const option = document.createElement('option');
+                    option.value = filename;
+                    option.textContent = filename;
+                    if (filename === settings.similarIndicesFile) {
+                        option.selected = true;
+                    }
+                    similarIndicesFileSelect.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error loading available files:', error);
+            }
+        }
+        
+        // Settings modal handlers
+        settingsButton.addEventListener('click', () => {
+            loadAvailableFiles(); // Refresh file list when opening modal
+            settingsModal.classList.add('visible');
+        });
+        
+        settingsClose.addEventListener('click', () => {
+            settingsModal.classList.remove('visible');
+        });
+        
+        settingsModal.addEventListener('click', (e) => {
+            if (e.target === settingsModal) {
+                settingsModal.classList.remove('visible');
+            }
+        });
+        
+        // Toggle handler
+        startFromMiddleToggle.addEventListener('click', () => {
+            settings.startFromMiddle = !settings.startFromMiddle;
+            localStorage.setItem('startFromMiddle', settings.startFromMiddle.toString());
+            updateToggleUI();
+        });
+        
+        // File selection handlers
+        embeddingsFileSelect.addEventListener('change', async (e) => {
+            settings.embeddingsFile = e.target.value;
+            localStorage.setItem('embeddingsFile', settings.embeddingsFile);
+            await loadData(); // Reload data with new file
+        });
+        
+        similarIndicesFileSelect.addEventListener('change', async (e) => {
+            settings.similarIndicesFile = e.target.value;
+            localStorage.setItem('similarIndicesFile', settings.similarIndicesFile);
+            await loadData(); // Reload data with new file
+        });
+
+        // Set canvas size
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            draw();
+        }
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            positionBlacklistPanel();
+            drawHistogram();
+        });
+        resizeCanvas();
+
+        // Parse filename to extract artist and song name
+        function parseFilename(filename) {
+            // Remove file extension
+            const nameWithoutExt = filename.replace(/\.[^/.]+$/, '');
+            
+            // Split on " - " (dash with spaces) to separate artist and song
+            const parts = nameWithoutExt.split(' - ');
+            
+            if (parts.length >= 2) {
+                // Join all parts except the last one as artist (in case artist name contains " - ")
+                const artist = parts.slice(0, -1).join(' - ');
+                const songName = parts[parts.length - 1];
+                return { artist, songName };
+            } else {
+                // If no dash found, treat entire name as song, no artist
+                return { artist: '', songName: nameWithoutExt };
+            }
+        }
+
+        // Load BPM/key data
+        async function loadBPMKeyData() {
+            try {
+                const response = await fetch('/api/bpm-key');
+                const bpmKeyArray = await response.json();
+                
+                // Convert array to map for easy lookup
+                bpmKeyData = {};
+                bpmKeyArray.forEach(item => {
+                    bpmKeyData[item.filename] = item;
+                });
+                
+                // Calculate BPM range from data
+                const bpms = bpmKeyArray.map(item => item.bpm).filter(bpm => bpm > 0);
+                if (bpms.length > 0) {
+                    bpmRange.min = Math.floor(Math.min(...bpms));
+                    bpmRange.max = Math.ceil(Math.max(...bpms));
+                    
+                    // Update slider ranges and values
+                    bpmMinSlider.min = bpmRange.min;
+                    bpmMinSlider.max = bpmRange.max;
+                    bpmMaxSlider.min = bpmRange.min;
+                    bpmMaxSlider.max = bpmRange.max;
+                    
+                    minBPM = bpmRange.min;
+                    maxBPM = bpmRange.max;
+                    bpmMinSlider.value = minBPM;
+                    bpmMaxSlider.value = maxBPM;
+                    bpmMinValue.textContent = minBPM;
+                    bpmMaxValue.textContent = maxBPM;
+                }
+                
+                // Update histogram
+                drawHistogram();
+            } catch (error) {
+                console.warn('Error loading BPM/key data:', error);
+                bpmKeyData = {};
+            }
+        }
+
+        // Get BPM color based on BPM value
+        function getBPMColor(bpm) {
+            if (!bpm || bpm <= 0) {
+                return 'rgba(255, 255, 255, 0.6)'; // Default white for missing BPM
+            }
+            
+            // Normalize BPM to 0-1 range (assuming 60-180 BPM range for good visualization)
+            const normalized = Math.max(0, Math.min(1, (bpm - 60) / 120));
+            
+            // Create a color gradient from blue (slow) to red (fast)
+            // Blue (60 BPM) -> Cyan -> Yellow -> Red (180+ BPM)
+            let r, g, b;
+            
+            if (normalized < 0.33) {
+                // Blue to Cyan
+                const t = normalized / 0.33;
+                r = 0;
+                g = Math.floor(255 * t);
+                b = 255;
+            } else if (normalized < 0.66) {
+                // Cyan to Yellow
+                const t = (normalized - 0.33) / 0.33;
+                r = Math.floor(255 * t);
+                g = 255;
+                b = Math.floor(255 * (1 - t));
+            } else {
+                // Yellow to Red
+                const t = (normalized - 0.66) / 0.34;
+                r = 255;
+                g = Math.floor(255 * (1 - t));
+                b = 0;
+            }
+            
+            return `rgba(${r}, ${g}, ${b}, 0.8)`;
+        }
+
+        // Draw BPM histogram
+        function drawHistogram() {
+            const width = bpmHistogramCanvas.width = bpmHistogramCanvas.offsetWidth;
+            const height = bpmHistogramCanvas.height = 120;
+            
+            bpmHistogramCtx.clearRect(0, 0, width, height);
+            
+            // Get all BPM values
+            const bpms = Object.values(bpmKeyData)
+                .map(item => item.bpm)
+                .filter(bpm => bpm > 0);
+            
+            if (bpms.length === 0) return;
+            
+            // Create bins for histogram
+            const numBins = 50;
+            const binWidth = (bpmRange.max - bpmRange.min) / numBins;
+            const bins = new Array(numBins).fill(0);
+            
+            bpms.forEach(bpm => {
+                const binIndex = Math.min(Math.floor((bpm - bpmRange.min) / binWidth), numBins - 1);
+                if (binIndex >= 0) {
+                    bins[binIndex]++;
+                }
+            });
+            
+            const maxCount = Math.max(...bins);
+            
+            // Draw histogram bars
+            const barWidth = width / numBins;
+            bins.forEach((count, i) => {
+                const barHeight = (count / maxCount) * (height - 20);
+                const x = i * barWidth;
+                const y = height - barHeight - 10;
+                
+                // Color based on BPM value
+                const binBPM = bpmRange.min + (i + 0.5) * binWidth;
+                const color = getBPMColor(binBPM);
+                
+                bpmHistogramCtx.fillStyle = color;
+                bpmHistogramCtx.fillRect(x, y, barWidth - 1, barHeight);
+            });
+            
+            // Draw min/max lines
+            const minX = ((minBPM - bpmRange.min) / (bpmRange.max - bpmRange.min)) * width;
+            const maxX = ((maxBPM - bpmRange.min) / (bpmRange.max - bpmRange.min)) * width;
+            
+            bpmHistogramCtx.strokeStyle = '#4ecdc4';
+            bpmHistogramCtx.lineWidth = 2;
+            bpmHistogramCtx.beginPath();
+            bpmHistogramCtx.moveTo(minX, 0);
+            bpmHistogramCtx.lineTo(minX, height);
+            bpmHistogramCtx.moveTo(maxX, 0);
+            bpmHistogramCtx.lineTo(maxX, height);
+            bpmHistogramCtx.stroke();
+        }
+
+        // Load embeddings data
+        async function loadData() {
+            try {
+                const embeddingsUrl = `/api/embeddings?file=${encodeURIComponent(settings.embeddingsFile)}`;
+                const response = await fetch(embeddingsUrl);
+                data = await response.json();
+                
+                // Parse filenames to extract artist and song name for each track
+                // Also attach BPM/key data if available
+                data.forEach(track => {
+                    const parsed = parseFilename(track.filename);
+                    track.artist = parsed.artist;
+                    track.songName = parsed.songName;
+                    
+                    // Attach BPM/key data
+                    if (bpmKeyData[track.filename]) {
+                        track.bpm = bpmKeyData[track.filename].bpm;
+                        track.key = bpmKeyData[track.filename].key;
+                        track.scale = bpmKeyData[track.filename].scale;
+                    }
+                });
+                
+                // Load similar indices
+                try {
+                    const similarIndicesUrl = `/api/similar-indices?file=${encodeURIComponent(settings.similarIndicesFile)}`;
+                    const similarResponse = await fetch(similarIndicesUrl);
+                    similarIndices = await similarResponse.json();
+                } catch (error) {
+                    console.warn('Error loading similar indices:', error);
+                    similarIndices = [];
+                }
+                
+                // Reset playing state when switching files
+                currentPlayingIndex = -1;
+                selectedIndex = -1;
+                similarSongIndices = [];
+                sameArtistIndices = [];
+                hoveredIndex = -1;
+                audioPlayer.classList.remove('visible');
+                
+                // Normalize coordinates to fit canvas
+                normalizeData();
+                
+                // Initialize filtered data
+                filteredData = data;
+                
+                // Update histogram
+                drawHistogram();
+                
+                draw();
+            } catch (error) {
+                console.error('Error loading data:', error);
+            }
+        }
+
+        // Normalize x, y coordinates to fit canvas with padding and center
+        function normalizeData() {
+            if (data.length === 0) return;
+
+            const padding = 50;
+            const xs = data.map(d => d.x);
+            const ys = data.map(d => d.y);
+            
+            const minX = Math.min(...xs);
+            const maxX = Math.max(...xs);
+            const minY = Math.min(...ys);
+            const maxY = Math.max(...ys);
+            
+            const rangeX = maxX - minX || 1;
+            const rangeY = maxY - minY || 1;
+            
+            // Calculate center of data
+            const centerX = (minX + maxX) / 2;
+            const centerY = (minY + maxY) / 2;
+            
+            // Calculate center of canvas
+            const canvasCenterX = canvas.width / 2;
+            const canvasCenterY = canvas.height / 2;
+            
+            // Calculate scale to fit with padding
+            const scaleX = (canvas.width - 2 * padding) / rangeX;
+            const scaleY = (canvas.height - 2 * padding) / rangeY;
+            const scale = Math.min(scaleX, scaleY);
+            
+            // Center the data on the canvas
+            data.forEach(d => {
+                d.screenX = (d.x - centerX) * scale + canvasCenterX;
+                d.screenY = (d.y - centerY) * scale + canvasCenterY;
+            });
+        }
+
+        // Filter data based on search query, blacklist, and BPM range
+        function filterData() {
+            let filtered = data;
+            
+            // Filter by blacklist
+            filtered = filtered.filter(d => {
+                if (!d.artist) return true; // Keep tracks without artist
+                return !blacklistedArtists.has(d.artist);
+            });
+            
+            // Filter by search query
+            if (searchQuery.trim()) {
+                const query = searchQuery.toLowerCase();
+                filtered = filtered.filter(d => 
+                    d.filename.toLowerCase().includes(query)
+                );
+            }
+            
+            // Filter by BPM range
+            filtered = filtered.filter(d => {
+                if (!d.bpm || d.bpm <= 0) return true; // Keep tracks without BPM
+                return d.bpm >= minBPM && d.bpm <= maxBPM;
+            });
+            
+            filteredData = filtered;
+            draw();
+        }
+
+        // Draw all points
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // First, draw all regular points (white dots)
+            filteredData.forEach((point, filteredIndex) => {
+                const x = point.screenX;
+                const y = point.screenY;
+                const originalIndex = data.indexOf(point);
+                
+                // Skip if this is a special point (selected, same-artist, or similar)
+                const isSelected = originalIndex === selectedIndex;
+                const isSameArtist = selectedIndex !== -1 && sameArtistIndices.includes(originalIndex) && originalIndex !== selectedIndex;
+                const isSimilar = selectedIndex !== -1 && similarSongIndices.includes(originalIndex) && originalIndex !== selectedIndex && !isSameArtist;
+                
+                if (!isSelected && !isSameArtist && !isSimilar) {
+                    // Highlight hovered point
+                    if (originalIndex === hoveredIndex) {
+                        ctx.fillStyle = '#4ecdc4';
+                        ctx.beginPath();
+                        ctx.arc(x, y, 6, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        // Use BPM color if available, otherwise default white
+                        const bpmColor = point.bpm ? getBPMColor(point.bpm) : 'rgba(255, 255, 255, 0.6)';
+                        ctx.fillStyle = bpmColor;
+                        ctx.beginPath();
+                        ctx.arc(x, y, 3, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            });
+            
+            // Second, draw red outline circles for songs from the same artist (not the selected one)
+            if (selectedIndex !== -1) {
+                filteredData.forEach((point, filteredIndex) => {
+                    const x = point.screenX;
+                    const y = point.screenY;
+                    const originalIndex = data.indexOf(point);
+                    
+                    if (sameArtistIndices.includes(originalIndex) && originalIndex !== selectedIndex) {
+                        ctx.strokeStyle = '#ff0000';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.arc(x, y, 5, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                });
+            }
+            
+            // Third, draw white outline circles for similar songs (not the selected one, and not same-artist)
+            if (selectedIndex !== -1) {
+                filteredData.forEach((point, filteredIndex) => {
+                    const x = point.screenX;
+                    const y = point.screenY;
+                    const originalIndex = data.indexOf(point);
+                    
+                    const isSameArtist = sameArtistIndices.includes(originalIndex);
+                    if (similarSongIndices.includes(originalIndex) && originalIndex !== selectedIndex && !isSameArtist) {
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.arc(x, y, 5, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                });
+            }
+            
+            // Fourth, draw the currently selected track with a red outline circle
+            if (selectedIndex !== -1) {
+                const selectedPoint = data[selectedIndex];
+                if (filteredData.includes(selectedPoint)) {
+                    const x = selectedPoint.screenX;
+                    const y = selectedPoint.screenY;
+                    
+                    // Draw filled dot for the selected track
+                    ctx.fillStyle = '#ff6b6b';
+                    ctx.beginPath();
+                    ctx.arc(x, y, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Draw red outline circle around the selected track
+                    ctx.strokeStyle = '#ff0000';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(x, y, 8, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            }
+        }
+
+        // Get point at mouse coordinates (from filtered data)
+        function getPointAt(x, y) {
+            const radius = 10;
+            for (let i = filteredData.length - 1; i >= 0; i--) {
+                const point = filteredData[i];
+                const dx = point.screenX - x;
+                const dy = point.screenY - y;
+                if (dx * dx + dy * dy <= radius * radius) {
+                    // Return original index in data array
+                    return data.indexOf(point);
+                }
+            }
+            return -1;
+        }
+
+        // Mouse move handler
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            const index = getPointAt(x, y);
+            
+            if (index !== -1) {
+                hoveredIndex = index;
+                const point = data[index];
+                
+                // Display track name with BPM
+                tooltip.textContent = formatTrackNameWithBPM(point);
+                tooltip.style.left = (e.clientX + 10) + 'px';
+                tooltip.style.top = (e.clientY + 10) + 'px';
+                tooltip.classList.add('visible');
+                
+                canvas.style.cursor = 'pointer';
+            } else {
+                hoveredIndex = -1;
+                tooltip.classList.remove('visible');
+                canvas.style.cursor = 'crosshair';
+            }
+            
+            draw();
+        });
+
+        // Function to play a song by index
+        function playSong(index, addToHistory = true) {
+            if (index < 0 || index >= data.length) return;
+            
+            const point = data[index];
+            currentPlayingIndex = index;
+            selectedIndex = index;
+            
+            // Find similar songs
+            similarSongIndices = [];
+            if (similarIndices.length > 0 && similarIndices[index]) {
+                const similarEntry = similarIndices[index];
+                if (similarEntry.similar_indices) {
+                    similarSongIndices = similarEntry.similar_indices;
+                }
+            }
+            
+            // Find all songs from the same artist
+            sameArtistIndices = [];
+            if (point.artist) {
+                sameArtistIndices = data
+                    .map((track, idx) => ({ track, idx }))
+                    .filter(({ track }) => track.artist === point.artist)
+                    .map(({ idx }) => idx);
+            }
+            
+            // Add to history if requested
+            if (addToHistory) {
+                // Don't add if it's the same song as the last one in history
+                const lastHistoryIndex = history.length > 0 ? history[historyIndex] : -1;
+                if (index !== lastHistoryIndex) {
+                    // If we're not at the end of history, remove future entries
+                    if (historyIndex < history.length - 1) {
+                        history = history.slice(0, historyIndex + 1);
+                    }
+                    // Add new entry to history
+                    history.push(index);
+                    historyIndex = history.length - 1;
+                }
+            }
+            
+            // Show audio player
+            // Display track name with BPM
+            trackName.textContent = formatTrackNameWithBPM(point);
+            audioPlayer.classList.add('visible');
+            
+            // Reposition blacklist panel after audio player becomes visible
+            setTimeout(() => positionBlacklistPanel(), 0);
+            
+            // Load and play audio from the middle
+            const audioUrl = `/audio/${encodeURIComponent(point.filename)}`;
+            audio.src = audioUrl;
+            
+            // Wait for metadata to load, then start from middle (if enabled) and play
+            const handleLoadedMetadata = () => {
+                if (audio.duration) {
+                    if (settings.startFromMiddle) {
+                        audio.currentTime = audio.duration / 2;
+                    }
+                    audio.play().catch(err => {
+                        console.error('Error playing audio:', err);
+                    });
+                }
+                audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
+            };
+            
+            audio.addEventListener('loadedmetadata', handleLoadedMetadata);
+            
+            draw();
+        }
+
+        // Click handler
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            const index = getPointAt(x, y);
+            
+            if (index !== -1) {
+                playSong(index, true);
+            }
+        });
+
+        // Function to hide an artist
+        function hideArtist(artistName) {
+            if (!artistName) return;
+            blacklistedArtists.add(artistName);
+            updateBlacklistPanel();
+            filterData();
+        }
+
+        // Function to unhide an artist
+        function unhideArtist(artistName) {
+            blacklistedArtists.delete(artistName);
+            updateBlacklistPanel();
+            filterData();
+        }
+
+        // Position blacklist panel below audio player
+        function positionBlacklistPanel() {
+            if (blacklistPanel.classList.contains('hidden')) {
+                return;
+            }
+            
+            const containerRect = document.getElementById('canvas-container').getBoundingClientRect();
+            let topOffset;
+            let maxHeight;
+            
+            if (audioPlayer.classList.contains('visible')) {
+                // Position below audio player with 10px gap
+                const audioPlayerRect = audioPlayer.getBoundingClientRect();
+                topOffset = audioPlayerRect.bottom - containerRect.top + 10;
+                // Match the width of the audio player
+                blacklistPanel.style.width = audioPlayerRect.width + 'px';
+            } else {
+                // If audio player is hidden, position at top
+                topOffset = 20;
+                // Use the audio player's min-width
+                blacklistPanel.style.width = '400px';
+            }
+            
+            maxHeight = window.innerHeight - topOffset - 20; // 20px bottom margin
+            
+            blacklistPanel.style.top = topOffset + 'px';
+            blacklistPanel.style.maxHeight = Math.max(100, maxHeight) + 'px';
+        }
+
+        // Update the blacklist panel UI
+        function updateBlacklistPanel() {
+            blacklistList.innerHTML = '';
+            
+            if (blacklistedArtists.size === 0) {
+                blacklistPanel.classList.add('hidden');
+            } else {
+                blacklistPanel.classList.remove('hidden');
+                const sortedArtists = Array.from(blacklistedArtists).sort();
+                sortedArtists.forEach(artist => {
+                    const tag = document.createElement('div');
+                    tag.className = 'blacklist-tag';
+                    
+                    const name = document.createElement('span');
+                    name.className = 'blacklist-tag-name';
+                    name.textContent = artist;
+                    
+                    const removeBtn = document.createElement('button');
+                    removeBtn.className = 'blacklist-tag-remove';
+                    removeBtn.textContent = '×';
+                    removeBtn.title = 'Unhide artist';
+                    removeBtn.addEventListener('click', () => {
+                        unhideArtist(artist);
+                    });
+                    
+                    tag.appendChild(removeBtn);
+                    tag.appendChild(name);
+                    blacklistList.appendChild(tag);
+                });
+                
+                // Position the panel after updating content
+                setTimeout(() => positionBlacklistPanel(), 0);
+            }
+        }
+
+        // Hide button handler
+        hideButton.addEventListener('click', () => {
+            if (currentPlayingIndex !== -1) {
+                const point = data[currentPlayingIndex];
+                if (point.artist) {
+                    hideArtist(point.artist);
+                }
+            }
+        });
+
+        // Search input handler
+        const searchInput = document.getElementById('search-input');
+        searchInput.addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            filterData();
+        });
+
+        // Keyboard navigation for history and hide
+        document.addEventListener('keydown', (e) => {
+            // Only handle keys if not typing in search input
+            if (document.activeElement === searchInput) return;
+            
+            if (e.key === 'ArrowLeft') {
+                // Go backward in history
+                if (historyIndex > 0) {
+                    historyIndex--;
+                    playSong(history[historyIndex], false);
+                }
+                e.preventDefault();
+            } else if (e.key === 'ArrowRight') {
+                // Go forward in history
+                if (historyIndex < history.length - 1) {
+                    historyIndex++;
+                    playSong(history[historyIndex], false);
+                }
+                e.preventDefault();
+            } else if (e.key === '-' || e.key === '_') {
+                // Hide current artist (handle both - and _ for shift+-)
+                if (currentPlayingIndex !== -1) {
+                    const point = data[currentPlayingIndex];
+                    if (point.artist) {
+                        hideArtist(point.artist);
+                    }
+                }
+                e.preventDefault();
+            }
+        });
+
+        // Helper function to remove file extension
+        function removeExtension(filename) {
+            return filename.replace(/\.[^/.]+$/, '');
+        }
+
+        // Helper function to format track name with BPM
+        function formatTrackNameWithBPM(point) {
+            let name;
+            if (point.artist && point.songName) {
+                name = `${point.artist} - ${point.songName}`;
+            } else {
+                name = removeExtension(point.filename);
+            }
+            
+            // Add BPM in parentheses if available
+            if (point.bpm && point.bpm > 0) {
+                name += ` (${Math.round(point.bpm)} BPM)`;
+            }
+            
+            return name;
+        }
+
+        // BPM slider handlers
+        bpmMinSlider.addEventListener('input', (e) => {
+            minBPM = parseInt(e.target.value);
+            if (minBPM > maxBPM) {
+                minBPM = maxBPM;
+                e.target.value = minBPM;
+            }
+            bpmMinValue.textContent = minBPM;
+            drawHistogram();
+            filterData();
+        });
+
+        bpmMaxSlider.addEventListener('input', (e) => {
+            maxBPM = parseInt(e.target.value);
+            if (maxBPM < minBPM) {
+                maxBPM = minBPM;
+                e.target.value = maxBPM;
+            }
+            bpmMaxValue.textContent = maxBPM;
+            drawHistogram();
+            filterData();
+        });
+
+        // Initialize blacklist panel
+        updateBlacklistPanel();
+
+        // Load data and available files on page load
+        loadAvailableFiles();
+        loadBPMKeyData().then(() => {
+            loadData();
+        });
+    </script>
+</body>
+</html>
+
